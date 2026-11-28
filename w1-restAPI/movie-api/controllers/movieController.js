@@ -1,5 +1,5 @@
 const pool = require("../db");
-
+const MOVIE_COLUMNS = "id, title, director, release_year AS year";
 function validateMovie(body, isStrict = true) {
   const errors = [];
   const maximumYear = new Date().getFullYear() + 5;
@@ -68,9 +68,8 @@ function sendValidationError(res, details) {
     },
   });
 }
-// The columns every query returns. release_year AS year keeps the API's "year".
-const MOVIE_COLUMNS = "id, title, director, release_year AS year";
 
+const movieModel = require("../models/movieModel");
 async function getMovies(req, res, next) {
   try {
     const { director, minYear, sortBy } = req.query;
@@ -214,44 +213,20 @@ async function updateMovie(req, res, next) {
     const errors = validateMovie(body, false);
     if (errors.length > 0) return sendValidationError(res, errors);
 
-    // allow-list: API field name → database column name.
-    // Only these server-defined names can become part of the SQL text.
-    const allowedFields = {
-      title: "title",
-      director: "director",
-      year: "release_year",
-    };
-
-    const setClauses = []; // e.g. "release_year = $1"
-    const values = [];
-
-    for (const [field, column] of Object.entries(allowedFields)) {
-      if (body[field] !== undefined) {
-        values.push(body[field]);
-        setClauses.push(`${column} = $${values.length}`);
-      }
-    }
-
     // empty body (or only unknown fields) → nothing to update
-    if (setClauses.length === 0) {
+    if (
+      body.title === undefined &&
+      body.director === undefined &&
+      body.year === undefined
+    ) {
       return sendValidationError(res, [
         "at least one of title, director or year is required",
       ]);
     }
 
-    values.push(id); // the id is always the last placeholder
-
-    const result = await pool.query(
-      `UPDATE movies
-       SET ${setClauses.join(", ")}
-       WHERE id = $${values.length}
-       RETURNING ${MOVIE_COLUMNS}`,
-      values,
-    );
-
-    if (result.rows.length === 0) return sendNotFound(res);
-
-    res.status(200).json(result.rows[0]);
+    const movie = await movieModel.update(id, body);
+    if (movie === null) return sendNotFound(res);
+    res.status(200).json(movie);
   } catch (error) {
     next(error);
   }
@@ -261,15 +236,8 @@ async function deleteMovie(req, res, next) {
   try {
     const id = parseId(req.params.id);
     if (id === null) return sendInvalidId(res);
-
-    const result = await pool.query(
-      `DELETE FROM movies
-       WHERE id = $1
-       RETURNING id`,
-      [id],
-    );
-
-    if (result.rows.length === 0) return sendNotFound(res);
+    const deleted = await movieModel.remove(id);
+    if (!deleted) return sendNotFound(res);
 
     res.status(204).send(); // no JSON body with 204
   } catch (error) {
