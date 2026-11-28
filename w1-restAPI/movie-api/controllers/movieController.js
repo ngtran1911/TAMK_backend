@@ -185,20 +185,10 @@ async function replaceMovie(req, res, next) {
     const errors = validateMovie(body, true);
     if (errors.length > 0) return sendValidationError(res, errors);
 
-    const { title, director, year } = body;
-
-    const result = await pool.query(
-      `UPDATE movies
-       SET title = $1, director = $2, release_year = $3
-       WHERE id = $4
-       RETURNING ${MOVIE_COLUMNS}`,
-      [title, director, year, id],
-    );
-
+    const movie = await movieModel.replaced(id, body);
     // no row updated → the movie doesn't exist
-    if (result.rows.length === 0) return sendNotFound(res);
-
-    res.status(200).json(result.rows[0]);
+    if (movie === null) return sendNotFound(res);
+    res.status(200).json(movie);
   } catch (error) {
     next(error);
   }

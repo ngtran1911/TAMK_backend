@@ -1,6 +1,17 @@
 const pool = require("../db");
 const MOVIE_COLUMNS = "id, title, director, release_year AS year";
 
+async function replaced(id, movie) {
+  const { title, director, year } = movie;
+  const { rows } = await pool.query(
+    `UPDATE movies
+       SET title = $1, director = $2, release_year = $3
+       WHERE id = $4
+       RETURNING ${MOVIE_COLUMNS}`,
+    [title, director, year, id],
+  );
+  return rows[0] ?? null;
+}
 async function update(id, updates) {
   // allow-list: API field name → database column name.
   // Only these server-defined names can become part of the SQL text.
@@ -40,4 +51,4 @@ async function remove(id) {
   // Returns true if a row was deleted, false if the id didn't exist.
   return rows.length > 0;
 }
-module.exports = { update, remove };
+module.exports = { replaced, update, remove };
