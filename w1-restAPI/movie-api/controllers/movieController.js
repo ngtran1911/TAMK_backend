@@ -74,62 +74,33 @@ async function getMovies(req, res, next) {
   try {
     const { director, minYear, sortBy } = req.query;
 
-    const conditions = []; // WHERE parts, e.g. "release_year >= $1"
-    const values = []; // values for the $1, $2… placeholders
-
-    // director: case-insensitive, partial match ("nolan" matches "Christopher Nolan")
-    if (director !== undefined) {
-      values.push(`%${director}%`);
-      conditions.push(`director ILIKE $${values.length}`);
+    // minYear: must be an integer → otherwise 400
+    if (minYear !== undefined && !Number.isInteger(Number(minYear))) {
+      return res.status(400).json({
+        error: {
+          code: "INVALID_QUERY_PARAMETER",
+          message: "minYear must be an integer",
+        },
+      });
     }
 
-    // minYear: must be an integer
-    if (minYear !== undefined) {
-      const minYearNumber = Number(minYear);
-      if (!Number.isInteger(minYearNumber)) {
-        return res.status(400).json({
-          error: {
-            code: "INVALID_QUERY_PARAMETER",
-            message: "minYear must be an integer",
-          },
-        });
-      }
-      values.push(minYearNumber);
-      conditions.push(`release_year >= $${values.length}`);
+    // sortBy: only these API names are allowed → otherwise 400
+    if (sortBy !== undefined && !["id", "year", "title"].includes(sortBy)) {
+      return res.status(400).json({
+        error: {
+          code: "INVALID_QUERY_PARAMETER",
+          message: "sortBy must be id, year or title",
+        },
+      });
     }
 
-    // sortBy: strict allow-list. Column names can't be $ parameters,
-    // so only names from this server-defined list can reach the SQL text.
-    const sortColumns = {
-      id: "id",
-      year: "release_year",
-      title: "title",
-    };
-    let orderBy = "id";
-    if (sortBy !== undefined) {
-      if (!Object.hasOwn(sortColumns, sortBy)) {
-        return res.status(400).json({
-          error: {
-            code: "INVALID_QUERY_PARAMETER",
-            message: "sortBy must be id, year or title",
-          },
-        });
-      }
-      orderBy = sortColumns[sortBy];
-    }
+    const movies = await movieModel.findAll({
+      director,
+      minYear: minYear === undefined ? undefined : Number(minYear),
+      sortBy,
+    });
 
-    const where =
-      conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
-
-    const result = await pool.query(
-      `SELECT ${MOVIE_COLUMNS}
-       FROM movies
-       ${where}
-       ORDER BY ${orderBy}`,
-      values,
-    );
-
-    res.status(200).json(result.rows);
+    res.status(200).json(movies);
   } catch (error) {
     next(error);
   }
@@ -140,16 +111,10 @@ async function getMovieById(req, res, next) {
     const id = parseId(req.params.id);
     if (id === null) return sendInvalidId(res);
 
-    const result = await pool.query(
-      `SELECT ${MOVIE_COLUMNS}
-       FROM movies
-       WHERE id = $1`,
-      [id],
-    );
+    const result = await movieModel.findById(id);
 
-    if (result.rows.length === 0) return sendNotFound(res);
-
-    res.status(200).json(result.rows[0]);
+    if (result === null) return sendNotFound(res);
+    res.status(200).json(result);
   } catch (error) {
     next(error);
   }
@@ -161,16 +126,8 @@ async function addMovie(req, res, next) {
     const errors = validateMovie(body, true);
     if (errors.length > 0) return sendValidationError(res, errors);
 
-    const { title, director, year } = body;
-
-    const result = await pool.query(
-      `INSERT INTO movies (title, director, release_year)
-       VALUES ($1, $2, $3)
-       RETURNING ${MOVIE_COLUMNS}`,
-      [title, director, year],
-    );
-
-    res.status(201).json(result.rows[0]);
+    const newMovie = await movieModel.create(body);
+    res.status(201).json(newMovie);
   } catch (error) {
     next(error);
   }

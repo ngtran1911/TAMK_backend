@@ -1,5 +1,64 @@
 const pool = require("../db");
 const MOVIE_COLUMNS = "id, title, director, release_year AS year";
+async function findAll(filters) {
+  const { director, minYear, sortBy } = filters;
+
+  const conditions = []; // WHERE parts, e.g. "release_year >= $1"
+  const values = []; // values for the $1, $2… placeholders
+
+  // director: case-insensitive, partial match ("nolan" matches "Christopher Nolan")
+  if (director !== undefined) {
+    values.push(`%${director}%`);
+    conditions.push(`director ILIKE $${values.length}`);
+  }
+
+  // minYear: already checked and converted to a number by the controller
+  if (minYear !== undefined) {
+    values.push(minYear);
+    conditions.push(`release_year >= $${values.length}`);
+  }
+
+  // sortBy → database column (allow-list). Default: id
+  const sortColumns = {
+    id: "id",
+    year: "release_year",
+    title: "title",
+  };
+  const orderBy = sortColumns[sortBy] ?? "id";
+
+  const where =
+    conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+
+  const { rows } = await pool.query(
+    `SELECT ${MOVIE_COLUMNS}
+     FROM movies
+     ${where}
+     ORDER BY ${orderBy}`,
+    values,
+  );
+
+  return rows; // array, maybe empty
+}
+async function findById(id) {
+  const { rows } = await pool.query(
+    `SELECT ${MOVIE_COLUMNS}
+       FROM movies
+       WHERE id = $1`,
+    [id],
+  );
+  return rows[0] ?? null;
+}
+
+async function create(movie) {
+  const { title, director, year } = movie;
+  const { rows } = await pool.query(
+    `INSERT INTO movies (title, director, release_year)
+       VALUES ($1, $2, $3)
+       RETURNING ${MOVIE_COLUMNS}`,
+    [title, director, year],
+  );
+  return rows[0] ?? null;
+}
 
 async function replaced(id, movie) {
   const { title, director, year } = movie;
@@ -51,4 +110,4 @@ async function remove(id) {
   // Returns true if a row was deleted, false if the id didn't exist.
   return rows.length > 0;
 }
-module.exports = { replaced, update, remove };
+module.exports = { findAll, findById, create, replaced, update, remove };
