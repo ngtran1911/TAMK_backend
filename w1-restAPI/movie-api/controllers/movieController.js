@@ -70,127 +70,104 @@ function sendValidationError(res, details) {
 }
 
 const movieModel = require("../models/movieModel");
-async function getMovies(req, res, next) {
-  try {
-    const { director, minYear, sortBy } = req.query;
+async function getMovies(req, res) {
+  const { director, minYear, sortBy } = req.query;
 
-    // minYear: must be an integer → otherwise 400
-    if (minYear !== undefined && !Number.isInteger(Number(minYear))) {
-      return res.status(400).json({
-        error: {
-          code: "INVALID_QUERY_PARAMETER",
-          message: "minYear must be an integer",
-        },
-      });
-    }
-
-    // sortBy: only these API names are allowed → otherwise 400
-    if (sortBy !== undefined && !["id", "year", "title"].includes(sortBy)) {
-      return res.status(400).json({
-        error: {
-          code: "INVALID_QUERY_PARAMETER",
-          message: "sortBy must be id, year or title",
-        },
-      });
-    }
-
-    const movies = await movieModel.findAll({
-      director,
-      minYear: minYear === undefined ? undefined : Number(minYear),
-      sortBy,
+  // minYear: must be an integer → otherwise 400
+  if (minYear !== undefined && !Number.isInteger(Number(minYear))) {
+    return res.status(400).json({
+      error: {
+        code: "INVALID_QUERY_PARAMETER",
+        message: "minYear must be an integer",
+      },
     });
-
-    res.status(200).json(movies);
-  } catch (error) {
-    next(error);
   }
+
+  // sortBy: only these API names are allowed → otherwise 400
+  if (sortBy !== undefined && !["id", "year", "title"].includes(sortBy)) {
+    return res.status(400).json({
+      error: {
+        code: "INVALID_QUERY_PARAMETER",
+        message: "sortBy must be id, year or title",
+      },
+    });
+  }
+
+  const movies = await movieModel.findAll({
+    director,
+    minYear: minYear === undefined ? undefined : Number(minYear),
+    sortBy,
+  });
+
+  res.status(200).json(movies);
 }
 
-async function getMovieById(req, res, next) {
-  try {
-    const id = parseId(req.params.id);
-    if (id === null) return sendInvalidId(res);
+async function getMovieById(req, res) {
+  const id = parseId(req.params.id);
+  if (id === null) return sendInvalidId(res);
 
-    const result = await movieModel.findById(id);
+  const result = await movieModel.findById(id);
 
-    if (result === null) return sendNotFound(res);
-    res.status(200).json(result);
-  } catch (error) {
-    next(error);
-  }
+  if (result === null) return sendNotFound(res);
+  res.status(200).json(result);
 }
 
-async function addMovie(req, res, next) {
-  try {
-    const body = req.body ?? {};
-    const errors = validateMovie(body, true);
-    if (errors.length > 0) return sendValidationError(res, errors);
+async function addMovie(req, res) {
+  const body = req.body ?? {};
+  const errors = validateMovie(body, true);
+  if (errors.length > 0) return sendValidationError(res, errors);
 
-    const newMovie = await movieModel.create(body);
-    res.status(201).json(newMovie);
-  } catch (error) {
-    next(error);
-  }
+  const newMovie = await movieModel.create(body);
+  res.status(201).json(newMovie);
 }
 
-async function replaceMovie(req, res, next) {
-  try {
-    const id = parseId(req.params.id);
-    if (id === null) return sendInvalidId(res);
+async function replaceMovie(req, res) {
+  const id = parseId(req.params.id);
+  if (id === null) return sendInvalidId(res);
 
-    const body = req.body ?? {};
-    const errors = validateMovie(body, true);
-    if (errors.length > 0) return sendValidationError(res, errors);
+  const body = req.body ?? {};
+  const errors = validateMovie(body, true);
+  if (errors.length > 0) return sendValidationError(res, errors);
 
-    const movie = await movieModel.replaced(id, body);
-    // no row updated → the movie doesn't exist
-    if (movie === null) return sendNotFound(res);
-    res.status(200).json(movie);
-  } catch (error) {
-    next(error);
-  }
+  const movie = await movieModel.replaced(id, body);
+  // no row updated → the movie doesn't exist
+  if (movie === null) return sendNotFound(res);
+  res.status(200).json(movie);
 }
 
-async function updateMovie(req, res, next) {
-  try {
-    const id = parseId(req.params.id);
-    if (id === null) return sendInvalidId(res);
+async function updateMovie(req, res) {
+  const id = parseId(req.params.id);
+  if (id === null) return sendInvalidId(res);
 
-    const body = req.body ?? {};
-    const errors = validateMovie(body, false);
-    if (errors.length > 0) return sendValidationError(res, errors);
+  const body = req.body ?? {};
+  const errors = validateMovie(body, false);
+  if (errors.length > 0) return sendValidationError(res, errors);
 
-    // empty body (or only unknown fields) → nothing to update
-    if (
-      body.title === undefined &&
-      body.director === undefined &&
-      body.year === undefined
-    ) {
-      return sendValidationError(res, [
-        "at least one of title, director or year is required",
-      ]);
-    }
-
-    const movie = await movieModel.update(id, body);
-    if (movie === null) return sendNotFound(res);
-    res.status(200).json(movie);
-  } catch (error) {
-    next(error);
+  // empty body (or only unknown fields) → nothing to update
+  if (
+    body.title === undefined &&
+    body.director === undefined &&
+    body.year === undefined
+  ) {
+    return sendValidationError(res, [
+      "at least one of title, director or year is required",
+    ]);
   }
+
+  const movie = await movieModel.update(id, body);
+  if (movie === null) return sendNotFound(res);
+  res.status(200).json(movie);
 }
 
-async function deleteMovie(req, res, next) {
-  try {
-    const id = parseId(req.params.id);
-    if (id === null) return sendInvalidId(res);
-    const deleted = await movieModel.remove(id);
-    if (!deleted) return sendNotFound(res);
+async function deleteMovie(req, res) {
+  const id = parseId(req.params.id);
+  if (id === null) return sendInvalidId(res);
+  const deleted = await movieModel.remove(id);
+  if (!deleted) return sendNotFound(res);
 
-    res.status(204).send(); // no JSON body with 204
-  } catch (error) {
-    next(error);
-  }
+  res.status(204).send(); // no JSON body with 204
 }
+
 module.exports = {
   getMovieById,
   getMovies,
