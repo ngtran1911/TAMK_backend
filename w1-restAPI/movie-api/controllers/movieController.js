@@ -41,24 +41,11 @@ function validateMovie(body, isStrict = true) {
 
   return errors;
 }
-// Read the id from the URL. Returns a positive integer, or null if invalid.
-function parseId(value) {
-  const id = Number(value);
-  return Number.isInteger(id) && id > 0 ? id : null;
-}
-
-function sendInvalidId(res) {
-  return res.status(400).json({
-    error: { code: "INVALID_ID", message: "id must be a positive integer" },
-  });
-}
-
 function sendNotFound(res) {
   return res.status(404).json({
     error: { code: "MOVIE_NOT_FOUND", message: "Movie not found" },
   });
 }
-
 function sendValidationError(res, details) {
   return res.status(400).json({
     error: {
@@ -103,13 +90,12 @@ async function getMovies(req, res) {
 }
 
 async function getMovieById(req, res) {
-  const id = parseId(req.params.id);
-  if (id === null) return sendInvalidId(res);
+  const id = res.locals.movieId;
 
-  const result = await movieModel.findById(id);
+  const movie = await movieModel.findById(id);
 
-  if (result === null) return sendNotFound(res);
-  res.status(200).json(result);
+  if (movie === null) return sendNotFound(res);
+  res.status(200).json(movie);
 }
 
 async function addMovie(req, res) {
@@ -122,8 +108,7 @@ async function addMovie(req, res) {
 }
 
 async function replaceMovie(req, res) {
-  const id = parseId(req.params.id);
-  if (id === null) return sendInvalidId(res);
+  const id = res.locals.movieId;
 
   const body = req.body ?? {};
   const errors = validateMovie(body, true);
@@ -136,8 +121,7 @@ async function replaceMovie(req, res) {
 }
 
 async function updateMovie(req, res) {
-  const id = parseId(req.params.id);
-  if (id === null) return sendInvalidId(res);
+  const id = res.locals.movieId;
 
   const body = req.body ?? {};
   const errors = validateMovie(body, false);
@@ -160,8 +144,8 @@ async function updateMovie(req, res) {
 }
 
 async function deleteMovie(req, res) {
-  const id = parseId(req.params.id);
-  if (id === null) return sendInvalidId(res);
+  const id = res.locals.movieId;
+
   const deleted = await movieModel.remove(id);
   if (!deleted) return sendNotFound(res);
 

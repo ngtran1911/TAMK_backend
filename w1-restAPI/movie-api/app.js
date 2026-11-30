@@ -5,7 +5,8 @@ const express = require("express");
 const morgan = require("morgan");
 const pool = require("./db");
 const movieRoutes = require("./routes/movies");
-
+const { notFoundHandler } = require("./middleware/notFoundHandler");
+const { errorHandler } = require("./middleware/errorHandler");
 const app = express();
 app.use(express.json());
 app.use(morgan("dev"));
@@ -30,25 +31,10 @@ app.get("/health/database", async (req, res, next) => {
 app.use("/movies", movieRoutes);
 
 // unknown route → 404
-app.use((req, res) => {
-  res.status(404).json({
-    error: {
-      code: "ROUTE_NOT_FOUND",
-      message: "The requested route does not exist",
-    },
-  });
-});
+app.use(notFoundHandler);
 
 // 5.7 database and other errors arrive here through next(error)
-app.use((err, req, res, next) => {
-  console.error(err);
-  res.status(500).json({
-    error: {
-      code: "INTERNAL_SERVER_ERROR",
-      message: "An unexpected server error occurred",
-    },
-  });
-});
+app.use(errorHandler);
 
 // start the server (port from .env)
 app.listen(process.env.PORT, () => {
