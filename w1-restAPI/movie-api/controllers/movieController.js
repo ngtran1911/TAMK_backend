@@ -1,62 +1,10 @@
-const pool = require("../db");
-const MOVIE_COLUMNS = "id, title, director, release_year AS year";
-function validateMovie(body, isStrict = true) {
-  const errors = [];
-  const maximumYear = new Date().getFullYear() + 5;
+const movieModel = require("../models/movieModel");
 
-  // title
-  if (isStrict && body.title === undefined) {
-    errors.push("title is required");
-  }
-  if (
-    body.title !== undefined &&
-    (typeof body.title !== "string" || body.title.trim().length === 0)
-  ) {
-    errors.push("title must be a non-empty string");
-  }
-
-  // director
-  if (isStrict && body.director === undefined) {
-    errors.push("director is required");
-  }
-  if (
-    body.director !== undefined &&
-    (typeof body.director !== "string" || body.director.trim().length === 0)
-  ) {
-    errors.push("director must be a non-empty string");
-  }
-
-  // year
-  if (isStrict && body.year === undefined) {
-    errors.push("year is required");
-  }
-  if (
-    body.year !== undefined &&
-    (!Number.isInteger(body.year) ||
-      body.year < 1888 ||
-      body.year > maximumYear)
-  ) {
-    errors.push("year must be a valid integer");
-  }
-
-  return errors;
-}
 function sendNotFound(res) {
   return res.status(404).json({
     error: { code: "MOVIE_NOT_FOUND", message: "Movie not found" },
   });
 }
-function sendValidationError(res, details) {
-  return res.status(400).json({
-    error: {
-      code: "VALIDATION_ERROR",
-      message: "Movie data is invalid",
-      details,
-    },
-  });
-}
-
-const movieModel = require("../models/movieModel");
 async function getMovies(req, res) {
   const { director, minYear, sortBy } = req.query;
 
@@ -98,23 +46,17 @@ async function getMovieById(req, res) {
   res.status(200).json(movie);
 }
 
+// req.body was already validated and cleaned by the Joi middleware
 async function addMovie(req, res) {
-  const body = req.body ?? {};
-  const errors = validateMovie(body, true);
-  if (errors.length > 0) return sendValidationError(res, errors);
-
-  const newMovie = await movieModel.create(body);
+  const newMovie = await movieModel.create(req.body);
+  res.location(`/movies/${newMovie.id}`); // where the new movie can be found
   res.status(201).json(newMovie);
 }
 
 async function replaceMovie(req, res) {
   const id = res.locals.movieId;
 
-  const body = req.body ?? {};
-  const errors = validateMovie(body, true);
-  if (errors.length > 0) return sendValidationError(res, errors);
-
-  const movie = await movieModel.replaced(id, body);
+  const movie = await movieModel.replaced(id, req.body);
   // no row updated → the movie doesn't exist
   if (movie === null) return sendNotFound(res);
   res.status(200).json(movie);
@@ -123,22 +65,7 @@ async function replaceMovie(req, res) {
 async function updateMovie(req, res) {
   const id = res.locals.movieId;
 
-  const body = req.body ?? {};
-  const errors = validateMovie(body, false);
-  if (errors.length > 0) return sendValidationError(res, errors);
-
-  // empty body (or only unknown fields) → nothing to update
-  if (
-    body.title === undefined &&
-    body.director === undefined &&
-    body.year === undefined
-  ) {
-    return sendValidationError(res, [
-      "at least one of title, director or year is required",
-    ]);
-  }
-
-  const movie = await movieModel.update(id, body);
+  const movie = await movieModel.update(id, req.body);
   if (movie === null) return sendNotFound(res);
   res.status(200).json(movie);
 }

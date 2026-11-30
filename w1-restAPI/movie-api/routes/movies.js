@@ -13,17 +13,17 @@ router.get("/", movieController.getMovies);
 router.get("/:id", validateMovieId, movieController.getMovieById);
 
 router.post("/", validateMovie(movieCreateSchema), movieController.addMovie);
-//
 
 router.put(
   "/:id",
   validateMovieId,
-  validateMovie(movieUpdateSchema),
+  validateMovie(movieCreateSchema),
   movieController.replaceMovie,
 );
 
 router.patch(
   "/:id",
+  validateMovieId,
   validateMovie(movieUpdateSchema),
   movieController.updateMovie,
 );

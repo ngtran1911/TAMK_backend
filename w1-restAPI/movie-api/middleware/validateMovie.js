@@ -1,6 +1,6 @@
 function validateMovie(schema) {
   return (req, res, next) => {
-    const { value, error } = schema.validate(req.body, {
+    const { value, error } = schema.validate(req.body ?? {}, {
       abortEarly: false,
       convert: true,
       stripUnknown: false,
@@ -10,7 +10,7 @@ function validateMovie(schema) {
         error: {
           code: "VALIDATION_ERROR",
           message: "Movie data is invalid",
-          details: error.details,
+          details: error.details.map((detail) => detail.message),
         },
       });
     }

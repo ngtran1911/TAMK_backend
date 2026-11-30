@@ -26,7 +26,7 @@ app.get("/health/database", async (req, res, next) => {
   }
 });
 
-// register router onceimport movieRouter from "./routes/movies.js";
+// movie routes
 
 app.use("/movies", movieRoutes);
 
