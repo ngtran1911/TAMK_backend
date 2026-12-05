@@ -3,13 +3,17 @@ require("dotenv").config(); // must be first: db.js reads process.env
 
 const express = require("express");
 const morgan = require("morgan");
-const pool = require("./db");
-const movieRoutes = require("./routes/movies");
+const pool = require("./config/db");
+const movieRouter = require("./routes/movies");
+const authRouter = require("./routes/auth");
 const { notFoundHandler } = require("./middleware/notFoundHandler");
 const { errorHandler } = require("./middleware/errorHandler");
+
 const app = express();
 app.use(express.json());
 app.use(morgan("dev"));
+app.use("/auth", authRouter);
+app.use("/movies", movieRouter);
 
 // ---------- routes ----------
 
@@ -27,8 +31,6 @@ app.get("/health/database", async (req, res, next) => {
 });
 
 // movie routes
-
-app.use("/movies", movieRoutes);
 
 // unknown route → 404
 app.use(notFoundHandler);

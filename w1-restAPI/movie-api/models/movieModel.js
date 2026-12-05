@@ -1,4 +1,4 @@
-const pool = require("../db");
+const pool = require("../config/db");
 const MOVIE_COLUMNS = "id, title, director, release_year AS year";
 async function findAll(filters) {
   const { director, minYear, sortBy } = filters;
